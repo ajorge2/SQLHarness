@@ -1,5 +1,82 @@
 # SQLHarness: technical brief
 
+Can database evidence help a frontier model catch a query that runs successfully but answers the wrong question? On 500 BIRD Mini-Dev questions across 11 SQLite databases, GPT-6 Astra alone answered 391 correctly. With SQLHarness reviewing its first attempt, 424 queries returned the expected results.
+
+## Results
+
+| Workflow | Correct queries | Execution accuracy | Mean model-call time |
+| --- | ---: | ---: | ---: |
+| GPT-6 Astra direct | 391 / 500 | 78.2% | 8.38 s |
+| Earlier grounded repair | 414 / 500 | 82.8% | — |
+| SQLHarness with candidate expansion | 424 / 500 | 84.8% | 27.50 s |
+
+SQLHarness corrected 37 direct-model misses and regressed on four answers that were already correct, for a net gain of 33 or 6.6 percentage points. The mean times sum the recorded model calls per question, including table-relevance and repair calls when used. Offline database preparation, retrieval, and SQL execution are excluded. The relevance call ran on 467 questions and averaged 10.72 seconds when invoked. Repair ran on 498 and averaged 9.15 seconds when invoked.
+
+The official BIRD evaluator compared the sets of rows returned by each candidate and reference query. Prompts in this 500-question development run included the supplied schema with its declared foreign keys. JoinConf’s settings were tuned using known joins from Mini-Dev, so the result describes this development set. The measured gain applies to the complete repair workflow.
+
+| Database | Questions | Direct model | SQLHarness |
+| --- | ---: | ---: | ---: |
+| California schools | 49 | 31 | 37 |
+| Card games | 69 | 59 | 62 |
+| Codebase community | 31 | 27 | 27 |
+| Debit card | 14 | 12 | 13 |
+| European football | 31 | 27 | 28 |
+| Financial | 46 | 37 | 37 |
+| Formula 1 | 55 | 49 | 49 |
+| Student club | 37 | 24 | 29 |
+| Superhero | 50 | 32 | 38 |
+| Thrombosis | 86 | 70 | 73 |
+| Toxicology | 32 | 23 | 31 |
+
+## How the repair workflow works
+
+1. **Prepare reusable join evidence.** JoinConf scores cross-table column pairs using column names and a seeded sample of up to 16 rows per table. Column similarities weight record comparisons, and the resulting record scores weight the next column comparison. The selected settings use two rounds of updates and an exponent of 1.484375 to reduce the influence of weak similarities. Scores are computed from database copies with the foreign-key declarations removed.
+2. **Start from the first attempt.** GPT-6 Astra generates SQL. SQLHarness parses the draft and uses referenced columns to search for candidate connections, including connections to tables absent from the draft.
+3. **Rank candidates for the question.** A structurally plausible candidate has a unique side or a shared unique column that identifies the same entity. A relevance pass considers whether the candidate table supplies data the question asks for. The repair prompt pairs these hints with profiles of actual stored values.
+4. **Review and execute.** A model keeps or revises the draft using the supplied evidence. The evaluator compares the revised query’s output against the reference result on the same database.
+
+An earlier test that supplied join hints during regeneration scored 389/500 with the original schema and 293/388 with foreign keys hidden. The matching direct-model baselines were 391/500 and 301/388. Those runs motivated using the hints alongside table relevance and stored values in a targeted review.
+
+## Query trace for a missed table
+
+BIRD Mini-Dev question 162 asks for the number of small and medium-sized business customers who bought gasoline in February 2013. The accompanying evidence specifies gasoline (motor fuel).
+
+**Direct GPT-6 Astra returned 0.**
+
+```sql
+SELECT COUNT(DISTINCT c.CustomerID)
+FROM customers AS c
+JOIN transactions_1k AS t ON t.CustomerID = c.CustomerID
+JOIN products AS p ON p.ProductID = t.ProductID
+WHERE c.Segment = 'SME'
+  AND t.Date >= '2013-02-01'
+  AND t.Date < '2013-03-01'
+  AND t.Amount > 0
+  AND (LOWER(p.Description) LIKE '%gasoline%' OR LOWER(p.Description) LIKE '%petrol%');
+```
+
+The transaction sample covers August 23–26, 2012. The query’s February 2013 filter could therefore match no rows.
+
+**SQLHarness returned 1,518.**
+
+```sql
+SELECT COUNT(DISTINCT c.CustomerID)
+FROM customers AS c
+JOIN yearmonth AS ym ON ym.CustomerID = c.CustomerID
+WHERE c.Segment = 'SME'
+  AND ym.Date = '201302'
+  AND ym.Consumption > 0;
+```
+
+The repair used `yearmonth`, which stores monthly consumption and contains `201302`. The result matches the BIRD reference query, which uses positive monthly consumption as its proxy for gasoline purchases. The `yearmonth` table has no product column. The schema supplied to both workflows already declared the customer relationship, so the repair recovered a join the first query overlooked.
+
+## Archive of the original intent-graph and MCP study
+
+The original prototype evaluated intent graphs and reusable SQL fragments and exposed a separate read-only execution boundary over MCP. On its five-query comparison, direct generation scored 4/5 and both structured variants scored 3/5.
+
+<details>
+<summary>Read the original technical brief</summary>
+
 SQLHarness is an applied AI engineering and natural language processing research project investigating whether explicit semantic structure can improve natural-language-to-SQL systems over a direct call to a frontier large language model.
 
 ## Research question
@@ -131,3 +208,5 @@ Future research is deliberately narrower: distill Model A into a smaller model s
 The research question is whether explicit semantic representations improve compositional language understanding. The engineering system provides reproducible evaluation, model routing, structured intermediate state, safety policy, bounded execution, tracing, and calibrated measurement.
 
 The five-example slice does not establish benchmark-scale accuracy, cost reduction, or latency improvement. Its measured loss is reported precisely because the current structured pipeline has not earned its additional inference cost.
+
+</details>

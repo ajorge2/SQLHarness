@@ -1,7 +1,75 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="SQLHarness architecture, evaluation design, results, and research boundaries."><title>SQLHarness — Technical brief</title><link rel="stylesheet" href="analysis-plain.css?v=research-plain-25"></head><body><main>
-<nav><a href="index.html" aria-label="Return to SQLHarness analysis"><strong>SQLHarness</strong></a><div><a href="index.html">Analysis</a><a href="research-plan.md">Research plan</a><a href="intent-contract-audit.md">Intent audit</a><a href="semantic-review-rubric.md">Review rubric</a><a href="share-brief.md" download>Download Markdown</a></div></nav>
+<nav><a href="index.html" aria-label="Return to SQLHarness analysis"><strong>SQLHarness</strong></a><div><a href="index.html">Analysis</a><a href="#method">Method</a><a href="#fuel-example">Query trace</a><a href="#earlier-study">Earlier work</a><a href="share-brief.md" download>Download Markdown</a></div></nav>
 <h1>SQLHarness: technical brief</h1>
+<p>Can database evidence help a frontier model catch a query that runs successfully but answers the wrong question? On 500 BIRD Mini-Dev questions across 11 SQLite databases, GPT-6 Astra alone answered 391 correctly. With SQLHarness reviewing its first attempt, 424 queries returned the expected results.</p>
+
+<h2>Results</h2>
+<table>
+<thead><tr><th scope="col">Workflow</th><th scope="col">Correct queries</th><th scope="col">Execution accuracy</th><th scope="col">Mean model-call time</th></tr></thead>
+<tbody>
+<tr><td>GPT-6 Astra direct</td><td>391 / 500</td><td>78.2%</td><td>8.38 s</td></tr>
+<tr><td>Earlier grounded repair</td><td>414 / 500</td><td>82.8%</td><td>—</td></tr>
+<tr><td>SQLHarness with candidate expansion</td><td>424 / 500</td><td>84.8%</td><td>27.50 s</td></tr>
+</tbody>
+</table>
+<p>SQLHarness corrected 37 direct-model misses and regressed on four answers that were already correct, for a net gain of 33 or 6.6 percentage points. The mean times sum the recorded model calls per question, including table-relevance and repair calls when used. Offline database preparation, retrieval, and SQL execution are excluded. The relevance call ran on 467 questions and averaged 10.72 seconds when invoked. Repair ran on 498 and averaged 9.15 seconds when invoked.</p>
+<p>The official BIRD evaluator compared the sets of rows returned by each candidate and reference query. Prompts in this 500-question development run included the supplied schema with its declared foreign keys. JoinConf’s settings were tuned using known joins from Mini-Dev, so the result describes this development set. The measured gain applies to the complete repair workflow.</p>
+<details>
+<summary>Results by database</summary>
+<table>
+<thead><tr><th scope="col">Database</th><th scope="col">Questions</th><th scope="col">Direct model</th><th scope="col">SQLHarness</th></tr></thead>
+<tbody>
+<tr><td>California schools</td><td>49</td><td>31</td><td>37</td></tr>
+<tr><td>Card games</td><td>69</td><td>59</td><td>62</td></tr>
+<tr><td>Codebase community</td><td>31</td><td>27</td><td>27</td></tr>
+<tr><td>Debit card</td><td>14</td><td>12</td><td>13</td></tr>
+<tr><td>European football</td><td>31</td><td>27</td><td>28</td></tr>
+<tr><td>Financial</td><td>46</td><td>37</td><td>37</td></tr>
+<tr><td>Formula 1</td><td>55</td><td>49</td><td>49</td></tr>
+<tr><td>Student club</td><td>37</td><td>24</td><td>29</td></tr>
+<tr><td>Superhero</td><td>50</td><td>32</td><td>38</td></tr>
+<tr><td>Thrombosis</td><td>86</td><td>70</td><td>73</td></tr>
+<tr><td>Toxicology</td><td>32</td><td>23</td><td>31</td></tr>
+</tbody>
+</table>
+</details>
+
+<h2 id="method">How the repair workflow works</h2>
+<ol>
+<li><strong>Prepare reusable join evidence.</strong> JoinConf scores cross-table column pairs using column names and a seeded sample of up to 16 rows per table. Column similarities weight record comparisons, and the resulting record scores weight the next column comparison. The selected settings use two rounds of updates and an exponent of 1.484375 to reduce the influence of weak similarities. Scores are computed from database copies with the foreign-key declarations removed.</li>
+<li><strong>Start from the first attempt.</strong> GPT-6 Astra generates SQL. SQLHarness parses the draft and uses referenced columns to search for candidate connections, including connections to tables absent from the draft.</li>
+<li><strong>Rank candidates for the question.</strong> A structurally plausible candidate has a unique side or a shared unique column that identifies the same entity. A relevance pass considers whether the candidate table supplies data the question asks for. The repair prompt pairs these hints with profiles of actual stored values.</li>
+<li><strong>Review and execute.</strong> A model keeps or revises the draft using the supplied evidence. The evaluator compares the revised query’s output against the reference result on the same database.</li>
+</ol>
+<p>An earlier test that supplied join hints during regeneration scored 389/500 with the original schema and 293/388 with foreign keys hidden. The matching direct-model baselines were 391/500 and 301/388. Those runs motivated using the hints alongside table relevance and stored values in a targeted review.</p>
+
+<h2 id="fuel-example">Query trace for a missed table</h2>
+<p>BIRD Mini-Dev question 162 asks for the number of small and medium-sized business customers who bought gasoline in February 2013. The accompanying evidence specifies gasoline (motor fuel).</p>
+<h3>Direct GPT-6 Astra returned 0</h3>
+<pre><code>SELECT COUNT(DISTINCT c.CustomerID)
+FROM customers AS c
+JOIN transactions_1k AS t ON t.CustomerID = c.CustomerID
+JOIN products AS p ON p.ProductID = t.ProductID
+WHERE c.Segment = 'SME'
+  AND t.Date &gt;= '2013-02-01'
+  AND t.Date &lt; '2013-03-01'
+  AND t.Amount &gt; 0
+  AND (LOWER(p.Description) LIKE '%gasoline%' OR LOWER(p.Description) LIKE '%petrol%');</code></pre>
+<p>The transaction sample covers August 23–26, 2012. The query’s February 2013 filter could therefore match no rows.</p>
+<h3>SQLHarness returned 1,518</h3>
+<pre><code>SELECT COUNT(DISTINCT c.CustomerID)
+FROM customers AS c
+JOIN yearmonth AS ym ON ym.CustomerID = c.CustomerID
+WHERE c.Segment = 'SME'
+  AND ym.Date = '201302'
+  AND ym.Consumption &gt; 0;</code></pre>
+<p>The repair used <code>yearmonth</code>, which stores monthly consumption and contains <code>201302</code>. The result matches the BIRD reference query, which uses positive monthly consumption as its proxy for gasoline purchases. The <code>yearmonth</code> table has no product column. The schema supplied to both workflows already declared the customer relationship, so the repair recovered a join the first query overlooked.</p>
+
+<details id="earlier-study">
+<summary>Earlier intent-graph and MCP study</summary>
+<p>The original prototype evaluated intent graphs and reusable SQL fragments and exposed a separate read-only execution boundary over MCP. On its five-query comparison, direct generation scored 4/5 and both structured variants scored 3/5.</p>
+<p><a href="mcp.md">MCP tools and safety policy</a> · <a href="final-results.md">Five-query study results</a> · <a href="research-plan.md">Original research plan</a></p>
 <p>SQLHarness is an applied AI engineering and natural language processing research project investigating whether explicit semantic structure can improve natural-language-to-SQL systems over a direct call to a frontier large language model.</p>
 <h2>Research question</h2>
 <p>Can a system externalize the model's interpretation of a business request into a task-oriented intent graph, connect pieces of that graph to reusable SQL primitives, and use a lightweight model to assemble the final query—while preserving or improving execution accuracy and reducing cost and latency?</p>
@@ -78,4 +146,5 @@
 <h2>Research and engineering scope</h2>
 <p>The research question is whether explicit semantic representations improve compositional language understanding. The engineering system provides reproducible evaluation, model routing, structured intermediate state, safety policy, bounded execution, tracing, and calibrated measurement.</p>
 <p>The five-example slice does not establish benchmark-scale accuracy, cost reduction, or latency improvement. Its measured loss is reported precisely because the current structured pipeline has not earned its additional inference cost.</p>
+</details>
 </main></body></html>
