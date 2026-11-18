@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="SQLHarness improved execution accuracy from 78.2% to 84.8% on 500 BIRD Mini-Dev questions by grounding SQL repair in database evidence." />
+<meta name="description" content="SQLHarness turns plain-English database questions into SQL and uses database evidence to repair the first query. It raised answer accuracy from 78.2% to 84.8% across 500 benchmark questions." />
 <title>SQLHarness — Grounding natural-language SQL in database evidence</title>
 <script>
   const componentLabParams = new URLSearchParams(window.location.search);
@@ -137,8 +137,8 @@
 <h2 data-editable-key="implementation-overview-heading">Overview</h2>
 <div class="hero-columns">
 <aside class="hero-aside" aria-label="Benchmark example">
-<div class="query-example" data-lab-id="query-example" aria-label="A BIRD Mini-Dev question and its repaired SQL">
-<div class="query-caption query-caption--top" data-editable-key="hero-query-caption-top-v1">A repair from BIRD Mini-Dev</div>
+<div class="query-example" data-lab-id="query-example" aria-label="A fuel purchase question and its repaired SQL">
+<div class="query-caption query-caption--top" data-editable-key="hero-query-caption-top-v1">A fuel purchase question, answered with SQL</div>
 <div class="query-stack">
 <div class="query-box query-box--input">
 <blockquote data-editable-key="hero-query-prompt-v2">User Input:
@@ -159,16 +159,16 @@ WHERE c.Segment = 'SME'
 </div>
 <div class="query-arrow" aria-hidden="true">↓</div>
 <div class="query-box query-box--response">
-<div class="query-output query-output--response" data-editable-key="body:section-1.div-2.aside-1.div-1.div-1.div-5"><span class="query-output-label">Execution comparison</span><br>Direct GPT-6 Astra: 0 · BIRD reference: 1,518</div>
+<div class="query-output query-output--response" data-editable-key="body:section-1.div-2.aside-1.div-1.div-1.div-5"><span class="query-output-label">Execution comparison</span><br>Direct GPT-6 Astra: 0 · Expected answer: 1,518</div>
 </div>
 </div>
 </div>
 </aside>
 <div class="hero-copy-column">
 <!-- Page content is maintained in source; saved browser drafts are not restored. -->
-<p class="hero-copy" data-editable-key="project-objective-part-1-v1">A query can run successfully and still give the wrong answer. Asked how many small and medium-sized business customers bought fuel in February 2013, GPT-6 Astra returned zero. Its SQL queried a transaction sample that only covered four days in August 2012. The monthly consumption table had the data the question needed.</p>
-<p class="hero-copy" data-editable-key="project-objective-part-2-v1">I built SQLHarness to give a SQL repair model evidence it can use to catch that kind of mistake. It starts with the model’s first query, finds plausible joins to tables the query missed, and uses values actually stored in the database to ground the revision.</p>
-<p class="hero-copy" data-editable-key="project-purpose-v2">On 500 BIRD Mini-Dev questions across 11 SQLite databases, the full workflow raised execution accuracy from <strong>78.2% to 84.8%</strong>. That’s 33 more correct answers, with mean model-call time rising from 8.38 to 27.50 seconds per question.</p>
+<p class="hero-copy" data-editable-key="project-objective-part-1-v1">SQLHarness turns plain-English questions about a database into SQL. GPT-6 Astra drafts the first query, which can run successfully and still give the wrong answer. Asked how many small and medium-sized business customers bought fuel in February 2013, Astra returned zero because it queried a transaction sample from August 2012.</p>
+<p class="hero-copy" data-editable-key="project-objective-part-2-v1">I built SQLHarness to find plausible joins to tables the first query missed and check the values actually stored there. A repair model uses that evidence to revise the SQL. In the fuel example, the monthly consumption table had the records the question needed.</p>
+<p class="hero-copy" data-editable-key="project-purpose-v2">I tested the workflow on <a href="https://bird-bench.github.io/">BIRD Mini-Dev</a>, a research benchmark that checks whether SQL generated from plain-English questions returns the expected database results. Across 500 questions and 11 SQLite databases, accuracy rose from <strong>78.2% with Astra alone to 84.8% with SQLHarness</strong>. That’s 33 more correct answers, with mean model-call time rising from 8.38 to 27.50 seconds per question.</p>
 <ul class="technical-brief-link">
 <li><a href="share.html">Experimental results and technical writeup</a></li>
 </ul>

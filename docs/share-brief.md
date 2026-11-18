@@ -1,6 +1,8 @@
 # SQLHarness: technical brief
 
-Can database evidence help a frontier model catch a query that runs successfully but answers the wrong question? On 500 BIRD Mini-Dev questions across 11 SQLite databases, GPT-6 Astra alone answered 391 correctly. With SQLHarness reviewing its first attempt, 424 queries returned the expected results.
+GPT-6 Astra writes a first SQL query from a plain-English question and the database schema. SQLHarness finds plausible connections to other tables and surfaces stored values a repair model can use to catch queries that run successfully but return the wrong answer.
+
+The evaluation uses [BIRD Mini-Dev](https://bird-bench.github.io/), a research benchmark that runs SQL generated from plain-English questions against databases and compares the returned rows with reference answers. Across 500 questions and 11 SQLite databases, Astra alone answered 391 correctly. With SQLHarness reviewing its first attempt, 424 queries returned the expected results.
 
 ## Results
 
