@@ -1,0 +1,57 @@
+{
+  "experiment_id": "join-confidence-l2-z-batch-01",
+  "definition_source": "src/sqlharness_v2/join_confidence.py",
+  "join_confidence_definition": "JoinConf(f_i, f_j) = FieldConf^(L)(f_i, f_j)",
+  "L": 2,
+  "z_values": [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.25, 6.5, 6.75, 7, 7.25, 7.5, 7.75, 8],
+  "random_seed": 20261112,
+  "question_split": {
+    "development": 20,
+    "validation": 10,
+    "held_out": 358,
+    "unit": "question",
+    "prevent_gold_join_pair_leakage_between_development_and_validation": true
+  },
+  "database_scope": {
+    "root": "data/join-confidence/dev_databases_no_foreign_keys",
+    "pair_scope": "every unordered pair of fields from different tables",
+    "include_declared_foreign_keys": false
+  },
+  "monte_carlo": {
+    "rows_per_table": 16,
+    "method": "seeded_reservoir_sample_without_replacement",
+    "record_name_similarity": 0.0
+  },
+  "similarity": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "medium",
+    "rubric_version": "join-key-equivalence-v0",
+    "deterministic_exact_matches": true,
+    "deterministic_missing_values": true,
+    "deterministic_unequal_non_text_values": true
+  },
+  "candidate_screening": {
+    "strict_signals": [
+      "type_compatibility",
+      "field_name_similarity",
+      "sampled_value_containment",
+      "key_likeness"
+    ],
+    "astra_safety_net_top_k_per_table_pair": 20,
+    "top_k_selected_from": "maximum development-gold rank of 17, rounded up before validation"
+  },
+  "selection": {
+    "primary_metric": "mean_reciprocal_rank_of_gold_join_within_table_pair",
+    "secondary_metrics": [
+      "hit_at_1",
+      "hit_at_3",
+      "mean_gold_join_percentile"
+    ],
+    "tie_breakers": [
+      "higher_hit_at_1",
+      "smaller_z"
+    ],
+    "select_on": "validation_only"
+  },
+  "gold_sql_parser": "sqlglot==30.31.0"
+}

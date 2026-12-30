@@ -16,3 +16,8 @@ node_modules/
 
 *storybook.log
 storybook-static
+
+# Grounded repair: local data and run folders
+/grounded-repair/data/
+/grounded-repair/experiments/
+/grounded-repair/uv.lock

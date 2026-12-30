@@ -1,0 +1,45 @@
+{
+  "evaluation": "official BIRD Mini-Dev execution accuracy (EX)",
+  "evaluator_commit": "1c49a375e76c471e218564da3f4617513d33e371",
+  "comparison_rule": "set(predicted_rows) == set(gold_rows)",
+  "database_variant": "original SQLite databases with declared foreign keys present in schema context",
+  "examples": 500,
+  "generation_completed": 500,
+  "execution_correct": 391,
+  "execution_accuracy": 0.782,
+  "accuracy_by_difficulty": {
+    "challenging": 0.7913043478260869,
+    "moderate": 0.65625,
+    "simple": 0.75
+  },
+  "accuracy_by_database": {
+    "california_schools": 0.6326530612244898,
+    "card_games": 0.855072463768116,
+    "codebase_community": 0.8709677419354839,
+    "debit_card_specializing": 0.8571428571428571,
+    "european_football_2": 0.8709677419354839,
+    "financial": 0.8043478260869565,
+    "formula_1": 0.8909090909090909,
+    "student_club": 0.6486486486486487,
+    "superhero": 0.64,
+    "thrombosis_prediction": 0.813953488372093,
+    "toxicology": 0.71875
+  },
+  "difficulty_counts": {
+    "moderate": 32,
+    "challenging": 460,
+    "simple": 8
+  },
+  "model_usage": {
+    "input_tokens": 8797653,
+    "cached_input_tokens": 7777536,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 81535,
+    "reasoning_output_tokens": 13114
+  },
+  "generation_latency_seconds": {
+    "mean": 8.381162,
+    "median": 7.1055,
+    "maximum": 58.583
+  }
+}

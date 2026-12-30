@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sqlharness-grounded-repair"
+version = "0.2.0"
+description = "Second-pass repair of model-written SQL using join scores and stored values."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "sqlglot==30.31.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+search = ["torch"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sqlharness_v2"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+testpaths = ["tests"]

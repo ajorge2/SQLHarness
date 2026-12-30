@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cell join-key similarity score",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["score", "confidence", "reason"],
+  "properties": {
+    "score": {
+      "type": "number",
+      "enum": [0, 0.25, 0.5, 0.75, 1]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
